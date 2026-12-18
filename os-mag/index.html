@@ -117,8 +117,9 @@ h2,h3{margin:0;line-height:1.15}
 <style>
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .k em{display:block;font-style:normal;font-size:12.5px;color:var(--mut);margin-top:2px}
-.k.hl{background:#11683f;border-color:#11683f}.k.hl small{color:#c8f0dc}.k.hl b{color:#fff}
+.k.hl{background:#11683f;border-color:#11683f}.k.hl small,.k.hl em{color:#c8f0dc}.k.hl b{color:#fff}
 .k.ar{background:var(--yl);border-color:var(--yl);color:var(--nv)}.k.ar small,.k.ar em{color:#5a4300}
+.pm select{font-weight:700;background:var(--card)}
 .lg{display:flex;gap:16px;font-size:13px;color:var(--mut);font-weight:600;margin:-4px 0 12px}.lg i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 .k{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
 .k small{display:block;font-size:12.5px;color:var(--mut);font-weight:600}
@@ -151,7 +152,8 @@ h2,h3{margin:0;line-height:1.15}
 </style>
 <section id="v-hist" class="wrap hide">
   <h1 class="ttl">Histórico</h1>
-  <div class="kp"><div class="k hl"><small>Recebido em <span id="kMesL"></span></small><b id="kRec">R$ 0,00</b></div><div class="k ar"><small>A receber (tudo)</small><b id="kAr">R$ 0,00</b><em id="kArN"></em></div><div class="k"><small>Faturado no mês</small><b id="kMes">R$ 0,00</b></div><div class="k"><small>Ordens no mês</small><b id="kQt">0</b></div></div>
+  <div class="pm"><label for="hMes">Ver o período</label><select id="hMes"></select></div>
+  <div class="kp"><div class="k hl"><small>Recebido <span id="kMesL"></span></small><b id="kRec">R$ 0,00</b><em id="kRecN"></em></div><div class="k ar"><small>A receber <span id="kArL"></span></small><b id="kAr">R$ 0,00</b><em id="kArN"></em></div><div class="k"><small>Faturado <span id="kFatL"></span></small><b id="kMes">R$ 0,00</b></div><div class="k"><small>Ordens <span id="kQtL"></span></small><b id="kQt">0</b></div></div>
   <div class="card"><div class="ch" style="margin-bottom:14px"><h2>Faturamento por mês</h2></div><div class="lg"><span><i style="background:#1f9d63"></i>Recebido</span><span><i style="background:var(--yl)"></i>A receber</span></div><div class="mb" id="mBars"></div><p class="hint">Toque num mês para ver só as ordens dele.</p></div>
   <input id="hq" type="search" placeholder="Buscar por cliente, nº ou serviço">
   <div class="fl" id="hf"></div>
@@ -409,13 +411,19 @@ $('bPdf').onclick=e=>{guardar();exportar(S.atual,'pdf',e.currentTarget)};
 $('bImg').onclick=e=>{guardar();exportar(S.atual,'png',e.currentTarget)};
 
 /* ---------- historico ---------- */
-let HF='todas',HM=null;
+let HF='todas',HM=hoje().slice(0,7);
 const mk=h=>(h.data||'').slice(0,7);
 function drawHist(){
  const now=hoje().slice(0,7),H=S.hist;
- const mes=H.filter(h=>mk(h)===now),vm=mes.reduce((s,h)=>s+(h.total||0),0),ar=H.filter(h=>h.st!=='paga').reduce((s,h)=>s+(h.total||0),0);
- const rec=H.filter(h=>h.st==='paga'&&(h.pagoEm||h.data||'').slice(0,7)===now).reduce((s,h)=>s+(h.total||0),0),arN=H.filter(h=>h.st!=='paga').length;
- $('kMesL').textContent=MES[+now.slice(5)-1];$('kRec').textContent=R$(rec);$('kMes').textContent=R$(vm);$('kQt').textContent=mes.length;$('kAr').textContent=R$(ar);$('kArN').textContent=arN+' ordem'+(arN===1?'':'s')+' em aberto';
+ const tot=a=>a.reduce((s,h)=>s+(h.total||0),0),pk=h=>(h.pagoEm||h.data||'').slice(0,7);
+ const opts=[...new Set([now,...H.map(mk).filter(Boolean),...H.filter(h=>h.st==='paga').map(pk).filter(Boolean)])].sort().reverse();
+ $('hMes').innerHTML='<option value="">Todos os meses</option>'+opts.map(m=>`<option value="${m}"${HM===m?' selected':''}>${mesL(m)}</option>`).join('');
+ const inM=h=>!HM||mk(h)===HM,mes=H.filter(inM),pagas=H.filter(h=>h.st==='paga'&&(!HM||pk(h)===HM)),abertas=mes.filter(h=>h.st!=='paga');
+ const lab=HM?'em '+mesL(HM):'(tudo)',n=(k,t)=>k+' ordem'+(k===1?'':'s')+t;
+ ['kMesL','kArL','kFatL','kQtL'].forEach(i=>$(i).textContent=lab);
+ $('kRec').textContent=R$(tot(pagas));$('kRecN').textContent=n(pagas.length,' paga'+(pagas.length===1?'':'s'));
+ $('kAr').textContent=R$(tot(abertas));$('kArN').textContent=n(abertas.length,' em aberto');
+ $('kMes').textContent=R$(tot(mes));$('kQt').textContent=mes.length;
  const ms=[];{let d=new Date();d.setDate(1);for(let i=0;i<6;i++){ms.unshift(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));d.setMonth(d.getMonth()-1)}}
  const sum=a=>a.reduce((s,h)=>s+(h.total||0),0),vals=ms.map(m=>sum(H.filter(h=>mk(h)===m))),pg=ms.map(m=>sum(H.filter(h=>mk(h)===m&&h.st==='paga'))),mx=Math.max(...vals,1);
  $('mBars').innerHTML=ms.map((m,i)=>`<button class="mr${HM===m?' on':''}" data-m="${m}"><span>${mesC(m)}</span><span class="bb" style="width:${Math.max(2,vals[i]/mx*100)}%"><i class="g1" style="width:${vals[i]?pg[i]/vals[i]*100:0}%"></i><i class="g2" style="flex:1"></i></span><span>${R$(vals[i])}</span></button>`).join('');
@@ -426,6 +434,7 @@ function drawHist(){
  const G={};L.forEach(h=>(G[mk(h)]=G[mk(h)]||[]).push(h));
  $('hList').innerHTML=Object.keys(G).sort().reverse().map(m=>`<div class="mo"><h3><span>${m?mesL(m):'Sem data'}</span><span>${G[m].length} · ${R$(sum(G[m]))}<em style="color:#1f9d63">Recebido ${R$(sum(G[m].filter(h=>h.st==='paga')))}</em>${sum(G[m].filter(h=>h.st!=='paga'))?`<em style="color:#b07400">A receber ${R$(sum(G[m].filter(h=>h.st!=='paga')))}</em>`:''}</span></h3>${G[m].map(card).join('')}</div>`).join('')}
 const card=h=>`<div class="ocw"><button class="oc" data-o="${esc(h.num)}"><span class="n"><small>Nº</small>${esc(h.num)}</span><span class="t"><b>${esc(h.cli||'Sem nome')}</b><span>${esc(brD(h.data))} · ${h.itens.filter(i=>i.d).length} ite${h.itens.filter(i=>i.d).length===1?'m':'ns'}</span></span><span class="v"><b>${R$(h.total)}</b>${pill(h.st)}</span></button><button class="pay${h.st==='paga'?' on':''}" data-pay="${esc(h.num)}">${h.st==='paga'?'✓ Recebido'+(h.pagoEm?' em '+esc(brD(h.pagoEm)):''):'Marcar como recebido'}</button></div>`;
+$('hMes').onchange=e=>{HM=e.target.value||null;drawHist()};
 $('mBars').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;HM=HM===b.dataset.m?null:b.dataset.m;drawHist()};
 $('hf').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;if(b.dataset.f==='clr')HM=null;else HF=b.dataset.f;drawHist()};
 $('hq').oninput=drawHist;
