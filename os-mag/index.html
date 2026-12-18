@@ -326,6 +326,7 @@ function renderItens(){
 FIELDS.forEach(f=>$(f).addEventListener('input',()=>{S.atual[f]=$(f).value;
  if(f==='cli'){const c=S.clientes[$(f).value.trim()];if(c){CF.forEach(k=>{S.atual[k]=c[k]||'';$(k).value=S.atual[k]});toast('Dados do cliente preenchidos')}cliBadge()}
  if(f==='est')S.atual.est=$('est').value=$('est').value.toUpperCase();
+ if(f==='num')$('edTitle').textContent=(S.hist.some(h=>h.num===S.atual.num)?'Ordem ':'Nova ordem ')+'nº '+S.atual.num;
  draw();persist()}));
 $('itens').addEventListener('input',ev=>{const el=ev.target,i=+el.closest('.it').dataset.i,k=el.dataset.k,it=S.atual.itens[i];it[k]=el.value;
  if(k==='d'){const s=S.servicos[el.value.trim()];if(s&&s.u&&!it.u){it.u=s.u;$('u'+i).value=s.u}}
