@@ -72,6 +72,14 @@ h2,h3{margin:0;line-height:1.15}
 :root[data-theme=dark] .q{background:#2d376b}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .q{background:#2d376b}}
 .w{grid-column:1/-1}
+.env{background:#1f9d63;color:#fff}
+.opt{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:16px;padding:14px 16px;margin-bottom:10px;font-weight:600}
+.opt i{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;flex:none}
+.opt small{display:block;color:var(--mut);font-weight:500;font-size:13px}
+.opt.off{opacity:.5}
+a.opt{text-decoration:none}
+.bar button{min-height:44px;padding:8px 12px}
+.bar{gap:8px;padding:10px 0}
 .lnk{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 .cs{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
 .cs span{flex:1}
@@ -109,7 +117,7 @@ h2,h3{margin:0;line-height:1.15}
       <p class="hint">Qtd × Valor unit. dá o total da linha. Também dá para deixar o valor unit. vazio e digitar só o total.</p></div>
   </div>
   <div id="prevBox" class="hide"><div class="pvw" id="pvw"><div class="sheet" id="sheet"></div></div></div>
-  <div class="bar"><button class="p" id="bPdf">Baixar PDF</button><button class="p" id="bImg">Baixar imagem</button>
+  <div class="bar"><button class="env w" id="bEnv">Enviar ao cliente</button><button class="p" id="bPdf">Baixar PDF</button><button class="p" id="bImg">Baixar imagem</button>
     <button class="q" id="bSave">Salvar</button><button class="q" id="bNova">+ Nova ordem</button></div>
 </section>
 
@@ -407,6 +415,23 @@ async function exportar(o,kind,btn){
   else sheet(`<h3>Ficha pronta</h3><p class="sub">Toque e segure a imagem para salvar ou compartilhar no WhatsApp.</p><img src="${f.url}" alt="Ordem de serviço"><div class="ab"><button class="q w" id="cls">Fechar</button></div>`),$('cls').onclick=close;
  }catch(e){toast('Não deu para gerar. Verifique a internet e tente de novo.')}
  finally{btn.textContent=old;btn.disabled=false}}
+function msgTxt(o){const its=o.itens.filter(i=>i.d||i.t).map(i=>`• ${i.q||'01'} × ${i.d} — ${R$(lineTotal(i))}`).join('\n');
+ return `Olá${o.cli?', '+o.cli.split(' ')[0]:''}! Segue a ordem de serviço nº ${o.num} (${brD(o.data)}):\n\n${its}\n\nTotal: ${R$(totalOf(o))}\n\nQualquer dúvida, estou à disposição.\n${S.emp.tel||''}`}
+function foneWa(t){let d=String(t||'').replace(/\D/g,'');if(!d)return'';if(d.length<=11)d='55'+d;return d}
+function enviar(o){
+ const tel=foneWa(o.tel),em=(o.eml||'').trim(),txt=msgTxt(o),sub='Ordem de serviço nº '+o.num;
+ const wa=tel?'https://wa.me/'+tel+'?text='+encodeURIComponent(txt):'',ml=em?'mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(txt):'';
+ sheet(`<h3>Enviar ao cliente</h3><p class="sub">${esc(o.cli||'Cliente sem nome')} · ordem nº ${esc(o.num)} · ${R$(totalOf(o))}</p>
+ <a class="opt${wa?'':' off'}" id="eWa" ${wa?`href="${esc(wa)}" target="_blank" rel="noopener"`:''}><i style="background:#25D366">W</i><span>WhatsApp do cliente<small>${wa?esc(o.tel):'Cadastre o telefone do cliente'}</small></span></a>
+ <a class="opt${ml?'':' off'}" id="eMl" ${ml?`href="${esc(ml)}"`:''}><i style="background:#1d3f99">@</i><span>E-mail do cliente<small>${ml?esc(em):'Cadastre o e-mail do cliente'}</small></span></a>
+ <button class="opt" id="ePdf"><i style="background:#c0392b">PDF</i><span>Enviar o PDF da ordem<small>Escolha WhatsApp, e-mail ou outro app</small></span></button>
+ <p class="hint">WhatsApp e e-mail abrem com a mensagem pronta para o cliente. Para mandar o arquivo junto, use "Enviar o PDF da ordem".</p>
+ <div class="ab"><button class="lnk w" id="eCl">Fechar</button></div>`);
+ $('eCl').onclick=close;
+ $('ePdf').onclick=async e=>{const b=e.currentTarget;try{guardar(o===S.atual?undefined:o);const f=await makeFile(o,'pdf');const file=new File([f.blob],f.name,{type:f.type});
+  if(!inArt&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:sub,text:txt})}catch(x){}}else exportar(o,'pdf',b)}catch(x){toast('Não deu para gerar o PDF')}};
+}
+$('bEnv').onclick=()=>{guardar();enviar(S.atual)};
 $('bPdf').onclick=e=>{guardar();exportar(S.atual,'pdf',e.currentTarget)};
 $('bImg').onclick=e=>{guardar();exportar(S.atual,'png',e.currentTarget)};
 
@@ -450,11 +475,12 @@ function openOrder(n){
  <div class="info">${h.itens.filter(i=>i.d||i.t).map(i=>`<div><span>${esc(i.q)} × ${esc(i.d)}</span><b>${R$(lineTotal(i))}</b></div>`).join('')}<div><span><b style="color:var(--ink)">Total</b></span><b>${R$(h.total)}</b></div></div>
  <div class="pvw" style="margin-bottom:4px"><div class="sheet" id="oSheet">${sheetHTML(h)}</div></div>
  <div class="ab"><button class="p" id="oPdf">Baixar PDF</button><button class="p" id="oImg">Baixar imagem</button>
- <button class="q" id="oEd">Editar</button><button class="q" id="oDup">Duplicar</button>
+ <button class="env w" id="oEnv">Enviar ao cliente</button><button class="q" id="oEd">Editar</button><button class="q" id="oDup">Duplicar</button>
  <button class="del" id="oDel">Excluir</button><button class="lnk" id="oCl">Fechar</button></div>`);
  const pv=$('oSheet').parentNode;requestAnimationFrame(()=>{const sc=pv.clientWidth/794;$('oSheet').style.transform=`scale(${sc})`;pv.style.height=$('oSheet').offsetHeight*sc+'px'});
  $('oSt').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;h.st=b.dataset.s;if(h.st==='paga'&&!h.pagoEm)h.pagoEm=hoje();if(h.st!=='paga')delete h.pagoEm;if(S.atual.num===h.num){S.atual.st=h.st;stSel()}persist();$('oSt').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawHist();toast('Situação: '+ST[h.st])};
  $('oPdf').onclick=e=>exportar(h,'pdf',e.currentTarget);$('oImg').onclick=e=>exportar(h,'png',e.currentTarget);
+ $('oEnv').onclick=()=>enviar(h);
  $('oEd').onclick=()=>{S.atual=JSON.parse(JSON.stringify(h));delete S.atual.total;delete S.atual.salvo;loadForm();persist();close();go('nova');$('sForm').click()};
  $('oDup').onclick=()=>{const c=JSON.parse(JSON.stringify(h));delete c.total;delete c.salvo;c.num=String(S.prox);c.data=hoje();c.st='aberta';S.atual=c;loadForm();persist();close();go('nova');$('sForm').click();toast('Copiada como ordem nº '+c.num)};
  $('oDel').onclick=e=>{if(e.currentTarget.dataset.c){S.hist=S.hist.filter(x=>x!==h);persist();close();drawHist();if(VIEW==='cli')drawCli();toast('Ordem excluída')}else{e.currentTarget.dataset.c=1;e.currentTarget.textContent='Toque de novo para excluir'}};
