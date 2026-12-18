@@ -268,7 +268,7 @@ const FIELDS=['num','data','cli','end','nro','bai','cep','cid','est','tel','eml'
 const CF=['end','nro','bai','cep','cid','est','tel','eml'];
 const blank=()=>({num:String(S.prox),data:hoje(),st:'aberta',cli:'',end:'',nro:'',bai:'',cep:'',cid:'São Paulo',est:'SP',tel:'',eml:'',itens:[{q:'01',d:'',u:'',t:''}]});
 const DEF={emp:{tel:'(11) 98132-2353',email:'gameras@gmail.com',end1:'Rua Ventura Carneiro, 1 - Vila Celeste',end2:'Sala 2 Conjunto A - São Paulo - SP'},prox:2,clientes:{},servicos:{},hist:[],
- atual:{num:'1',data:'',st:'aberta',cli:'',end:'',nro:'',bai:'',cep:'',cid:'São Paulo',est:'SP',tel:'',eml:'',itens:[{q:'01',d:'',u:'',t:''}]}};
+ atual:{num:'1',data:hoje(),st:'aberta',cli:'',end:'',nro:'',bai:'',cep:'',cid:'São Paulo',est:'SP',tel:'',eml:'',itens:[{q:'01',d:'',u:'',t:''}]}};
 let S=S0||JSON.parse(JSON.stringify(DEF));
 S.hist.forEach(h=>{h.st=h.st||'aberta'});
 S.atual.st=S.atual.st||'aberta';
